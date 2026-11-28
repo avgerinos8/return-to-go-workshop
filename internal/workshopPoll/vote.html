@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Zone01 Workshop Poll</title>
+  <style>
+    :root {
+      --bg: #10232d;
+      --panel: #172e3a;
+      --ink: #fff4d5;
+      --muted: #bdcdd0;
+      --accent: #fec889;
+      --rule: #6f8990;
+      --error: #ffb7b1;
+      color-scheme: dark;
+      scrollbar-color: var(--rule) var(--bg);
+      font-family: system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); }
+    main { width: min(100%, 28rem); margin: auto; padding: 18px 20px 22px; }
+    h1 { margin: 0 0 16px; font-size: clamp(1.5rem, 6vw, 2.15rem); line-height: 1.1; }
+    fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    legend { padding: 0; margin-bottom: 8px; font-weight: 700; }
+    label, button { cursor: pointer; }
+    input { accent-color: var(--accent); }
+    input[type="radio"] { margin: 0; flex: none; width: 1rem; height: 1rem; }
+    input[type="text"] {
+      width: 100%;
+      min-height: 44px;
+      margin: 6px 0 14px;
+      padding: 8px 12px;
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--ink);
+      font: inherit;
+    }
+    .choices, .room { display: grid; gap: 8px; }
+    .room { grid-template-columns: 1fr 1fr; }
+    .choice {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      background: var(--panel);
+      font-weight: 650;
+    }
+    .choice:has(input:checked) { border-color: var(--accent); background: #2a4550; }
+    .choice:hover { border-color: var(--accent); }
+    .room .wide, .screen { grid-column: 1 / -1; }
+    .screen {
+      margin: 0 12%;
+      padding: 3px 8px;
+      border: 1px solid var(--accent);
+      border-radius: 3px 3px 12px 12px;
+      color: var(--accent);
+      text-align: center;
+      font-size: .78rem;
+      letter-spacing: .06em;
+    }
+    .room .seats {
+      min-height: 64px;
+      align-items: end;
+      background-image: radial-gradient(circle, #aac4c7 1.5px, transparent 2px);
+      background-size: 13px 10px;
+      background-repeat: repeat-x;
+      background-position: 12px 11px;
+    }
+    .room .outside { border-style: dashed; }
+    .message { min-height: 1.3em; margin: 8px 0 5px; color: var(--error); font-size: .88rem; }
+    button {
+      width: 100%;
+      min-height: 46px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--bg);
+      font: 750 1rem system-ui, sans-serif;
+    }
+    button:hover { background: #ffdaab; }
+    button:disabled { cursor: wait; opacity: .7; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .thanks { padding-top: 24px; }
+    .thanks p { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <form id="poll" novalidate>
+      <section id="topic">
+        <h1>Τι θέλετε να δούμε στη συνέχεια του workshop;</h1>
+        <fieldset class="choices" aria-label="Θέμα">
+          <label class="choice"><input type="radio" name="vote" value="pointers" required> Εξήγηση Pointers</label>
+          <label class="choice"><input type="radio" name="vote" value="reloaded"> Ερωτήσεις Go Reloaded</label>
+          <label class="choice"><input type="radio" name="vote" value="both"> Both</label>
+          <label class="choice"><input type="radio" name="vote" value="none"> None — Πρέπει να φύγω</label>
+        </fieldset>
+      </section>
+
+      <section id="place" hidden>
+        <h1 id="place-title" tabindex="-1">Πού κάθεσαι;</h1>
+        <label for="name">Zone01 username</label>
+        <input id="name" name="name" type="text" maxlength="40" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+        <fieldset>
+          <legend>Θέση στην αίθουσα</legend>
+          <div class="room">
+            <p class="screen" aria-hidden="true">ΟΘΟΝΗ ΠΡΟΒΟΛΗΣ</p>
+            <label class="choice seats"><input type="radio" name="location" value="1" required> Left</label>
+            <label class="choice seats"><input type="radio" name="location" value="2"> Right</label>
+            <label class="choice wide"><input type="radio" name="location" value="3"> Back</label>
+            <label class="choice wide outside"><input type="radio" name="location" value="0"> Outside</label>
+          </div>
+        </fieldset>
+      </section>
+
+      <p class="message" id="message" role="status"></p>
+      <button id="submit" type="submit">Submit</button>
+    </form>
+
+    <section class="thanks" id="thanks" hidden>
+      <h1 tabindex="-1" lang="en">Thank you for participating!</h1>
+      <p>Η απάντησή σου καταχωρίστηκε.</p>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('poll')
+    const topic = document.getElementById('topic')
+    const place = document.getElementById('place')
+    const message = document.getElementById('message')
+    const submit = document.getElementById('submit')
+    let vote
+
+    // submitAnswer moves to the seat form or sends the complete answer.
+    async function submitAnswer(event) {
+      event.preventDefault()
+      if (submit.disabled) return
+      message.textContent = ''
+      const answers = new FormData(form)
+
+      if (!vote) {
+        vote = answers.get('vote')
+        if (!vote) {
+          message.textContent = 'Διάλεξε ένα θέμα για να συνεχίσεις.'
+          form.elements.vote[0].focus()
+          return
+        }
+        topic.hidden = true
+        place.hidden = false
+        document.getElementById('place-title').focus()
+        return
+      }
+
+      const name = answers.get('name').trim()
+      const location = answers.get('location')
+      if (!name || location === null) {
+        message.textContent = 'Γράψε το Zone01 username και διάλεξε θέση.'
+        if (!name) form.elements.name.focus()
+        else form.elements.location[0].focus()
+        return
+      }
+
+      submit.disabled = true
+      submit.textContent = 'Αποστολή…'
+      try {
+        const response = await fetch('/vote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ vote, name, location: Number(location) }),
+          signal: AbortSignal.timeout(12000)
+        })
+        if (!response.ok) {
+          message.textContent = [400, 409, 500].includes(response.status)
+            ? (await response.text()).trim()
+            : 'Η αποστολή απέτυχε. Δοκίμασε ξανά.'
+          return
+        }
+        form.hidden = true
+        const thanks = document.getElementById('thanks')
+        thanks.hidden = false
+        thanks.querySelector('h1').focus()
+      } catch {
+        message.textContent = 'Δεν έγινε σύνδεση. Δοκίμασε ξανά.'
+      } finally {
+        submit.disabled = false
+        submit.textContent = 'Submit'
+      }
+    }
+
+    form.addEventListener('submit', submitAnswer)
+  </script>
+</body>
+</html>
